@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ARK-Storage 桌面端</title>
+  <link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 18 18" focusable="false">
+          <rect x="1" y="1" width="4" height="4" rx="1" fill="#0284c7"/>
+          <rect x="7" y="1" width="4" height="4" rx="1" fill="#38bdf8" opacity="0.78"/>
+          <rect x="13" y="1" width="4" height="4" rx="1" fill="#94a3b8" opacity="0.45"/>
+          <rect x="1" y="7" width="4" height="4" rx="1" fill="#38bdf8" opacity="0.78"/>
+          <rect x="7" y="7" width="4" height="4" rx="1" fill="#0284c7"/>
+          <rect x="13" y="7" width="4" height="4" rx="1" fill="#94a3b8" opacity="0.45"/>
+          <rect x="1" y="13" width="4" height="4" rx="1" fill="#94a3b8" opacity="0.45"/>
+          <rect x="7" y="13" width="4" height="4" rx="1" fill="#38bdf8" opacity="0.78"/>
+          <rect x="13" y="13" width="4" height="4" rx="1" fill="#0284c7"/>
+        </svg>
+      </span>
+      <span class="brand-title">ARK-Storage</span>
+      <span class="badge badge-readonly">本地安全模式</span>
+    </div>
+    <nav class="main-nav" aria-label="主导航">
+      <button type="button" class="tab-btn active" data-view="dashboard" id="tab-dashboard">分类仪表盘</button>
+      <button type="button" class="tab-btn" data-view="treemap" id="tab-treemap">树状面积图</button>
+      <button type="button" class="tab-btn" data-view="rankings" id="tab-rankings">存储排行榜</button>
+      <button type="button" class="tab-btn" data-view="cleanup" id="tab-cleanup">清理工作台<span id="cleanup-badge" class="nav-badge">0</span></button>
+      <button type="button" class="tab-btn" data-view="quarantine" id="tab-quarantine">隔离与审计<span id="quarantine-badge" class="nav-badge">0</span></button>
+      <button type="button" class="tab-btn" data-view="trends" id="tab-trends">趋势与硬盘</button>
+      <button type="button" class="tab-btn" data-view="uninstall" id="tab-uninstall">深度卸载</button>
+    </nav>
+    <div class="topbar-actions">
+      <button type="button" class="btn btn-small topbar-rules-btn" id="btn-rules-manager" title="管理受保护路径与自定义分类规则">规则管理</button>
+      <select id="report-select" class="select" title="切换已有分析报告">
+        <option value="">加载报告…</option>
+      </select>
+      <button type="button" class="btn btn-primary" id="btn-new-scan">新建扫描</button>
+      <button type="button" class="btn" id="btn-theme">深色主题</button>
+      <button type="button" class="btn btn-danger-ghost" id="btn-exit">退出程序</button>
+    </div>
+  </header>
+
+  <div id="scan-progress" class="scan-progress hidden" aria-live="polite">
+    <div class="scan-progress-inner">
+      <div class="scan-progress-main">
+        <span id="scan-progress-state" class="progress-dot"></span>
+        <span id="scan-progress-text" class="progress-text">准备扫描…</span>
+        <span id="scan-progress-detail" class="progress-detail"></span>
+      </div>
+      <button type="button" class="btn btn-small btn-danger" id="btn-cancel-scan">取消扫描</button>
+    </div>
+    <div class="scan-progress-track"><div id="scan-progress-fill" class="scan-progress-fill"></div></div>
+  </div>
+
+  <main class="main">
+    <!-- ============ View 1: Dashboard ============ -->
+    <section id="view-dashboard" class="view active">
+      <div id="low-space-banner" class="low-space-banner hidden" role="alert"></div>
+      <div id="kpi-cards" class="kpi-grid"></div>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>磁盘健康概览</h2>
+          <span class="panel-sub">各扫描根容量、覆盖率与状态</span>
+          <span class="spacer"></span>
+          <div class="low-space-cfg" title="本机固定盘低空间预警阈值（保存于本地浏览器）">
+            <span class="control-label">预警阈值设置：低于</span>
+            <input type="number" id="low-space-pct" class="input input-mini" min="0" max="100" step="1" value="15" aria-label="剩余空间百分比阈值">
+            <span class="control-label">% 或</span>
+            <input type="number" id="low-space-gb" class="input input-mini" min="0" step="1" value="30" aria-label="剩余空间 GB 阈值">
+            <span class="control-label">GB 预警</span>
+          </div>
+        </div>
+        <div id="disk-health" class="disk-grid"></div>
+      </section>
+      <section class="panel">
+        <div class="panel-head">
+          <h2>空间分类占比</h2>
+          <span class="panel-sub">点击任意分类行可跳转到存储排行榜并按该类别筛选</span>
+        </div>
+        <div id="owner-stack-bar" class="stack-bar"></div>
+        <div id="owner-table" class="table-wrap"></div>
+      </section>
+      <section class="panel">
+        <details id="notes-section" class="notes-details">
+          <summary>注意事项、规则统计与错误样本</summary>
+          <div id="notes-content" class="notes-content"></div>
+        </details>
+      </section>
+    </section>
+
+    <!-- ============ View 2: Treemap ============ -->
+    <section id="view-treemap" class="view">
+      <div class="panel treemap-panel">
+        <div class="tm-toolbar">
+          <div class="seg-group" role="group" aria-label="Treemap 模式">
+            <button type="button" class="seg-btn active" id="tm-mode-assets">资产分类视图</button>
+            <button type="button" class="seg-btn" id="tm-mode-tree">目录层级钻取视图</button>
+          </div>
+          <div id="tm-root-wrap" class="tm-control hidden">
+            <label class="control-label" for="tm-root-select">扫描根：</label>
+            <select id="tm-root-select" class="select"></select>
+          </div>
+          <label class="control-check" id="tm-unaccounted-wrap">
+            <input type="checkbox" id="tm-show-unaccounted"> 显示未统计空间
+          </label>
+          <div class="seg-group" role="group" aria-label="着色模式">
+            <button type="button" class="seg-btn active" id="tm-color-type">按资产类别着色</button>
+            <button type="button" class="seg-btn" id="tm-color-risk">按风险等级着色</button>
+          </div>
+        </div>
+        <div id="tm-breadcrumbs" class="breadcrumbs"></div>
+        <div id="tm-legend" class="tm-legend"></div>
+        <div id="tm-canvas-wrap" class="tm-canvas-wrap">
+          <canvas id="treemap-canvas"></canvas>
+        </div>
+        <div id="tm-nolive" class="tm-nolive hidden">
+          <div class="tm-nolive-card">
+            <div class="tm-nolive-icon">▦</div>
+            <h3>当前打开的是离线摘要报告</h3>
+            <p>点击下方按钮对任意磁盘或目录做一次实时扫描即可开启无限层级目录钻取；离线报告仍可使用上方的“资产分类视图”查看类别 → 资产 → 位置分布。</p>
+            <button type="button" class="btn btn-primary" id="btn-nolive-scan">新建只读扫描</button>
+          </div>
+        </div>
+        <div id="tm-detail-wrap" class="table-wrap tm-detail-wrap">
+          <div id="tm-detail-title" class="tm-detail-title"></div>
+          <div id="tm-detail-table"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ View 3: Rankings ============ -->
+    <section id="view-rankings" class="view">
+      <div class="panel">
+        <div class="rank-tabs">
+          <button type="button" class="subtab active" data-rank="assets">资产榜（跨盘归属）</button>
+          <button type="button" class="subtab" data-rank="dirs">大目录榜</button>
+          <button type="button" class="subtab" data-rank="files">大文件榜</button>
+        </div>
+        <div class="filter-bar">
+          <input type="search" id="rank-search" class="input" placeholder="搜索名称 / 路径 / 资产名…">
+          <label class="control-label" for="rank-type">类别：</label>
+          <select id="rank-type" class="select"></select>
+          <label class="control-label" for="rank-risk">风险：</label>
+          <select id="rank-risk" class="select"></select>
+        </div>
+        <div id="rank-note" class="rank-note hidden"></div>
+        <div id="rank-content" class="table-wrap"></div>
+      </div>
+    </section>
+
+    <!-- ============ View 4: Cleanup ============ -->
+    <section id="view-cleanup" class="view">
+      <div class="cleanup-banner">
+        <strong>本地安全清理：</strong>扫描与分析阶段保持只读；清理阶段必须经过“预览计划 → 明确确认 → 执行”两步。
+        缓存/过程目录会先移入同卷隔离区（<strong>可一键还原</strong>）；<strong>清空回收站不可恢复</strong>，需要额外勾选确认；
+        人工核对、卸载、系统工具等建议<strong>仅人工核对（不自动删除）</strong>，不会进入自动清理计划。
+      </div>
+      <div class="panel">
+        <div class="filter-bar cleanup-toolbar">
+          <label class="control-label" for="cleanup-risk">风险筛选：</label>
+          <select id="cleanup-risk" class="select">
+            <option value="all">全部</option>
+            <option value="low">仅低风险 (low)</option>
+            <option value="review">需人工复核 (review)</option>
+          </select>
+          <input type="search" id="cleanup-search" class="input" placeholder="按路径 / 资产 / 原因过滤…">
+          <label class="control-check" title="勾选后自动隐藏已带「已清空 / 已隔离 / 已外部删除」徽章的卡片"><input type="checkbox" id="cleanup-hide-done"> 隐藏已完成项</label>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-small" id="btn-verify-paths" title="只读核验当前列表中的路径是否仍然存在：仅当只读检查确认为缺失（missing）时才标记为「已外部删除」，不会执行任何删除">核验当前列表</button>
+          <button type="button" class="btn btn-small" id="btn-select-low">全选低风险</button>
+          <button type="button" class="btn btn-small" id="btn-clear-select">清空勾选</button>
+        </div>
+        <div id="cleanup-list" class="cleanup-list"></div>
+      </div>
+      <div id="cleanup-actionbar" class="cleanup-actionbar">
+        <div class="cleanup-stats">
+          <div id="cleanup-stats" class="cleanup-stats-main">已勾选 0 项 · 低风险 0 GB + 复核 0 GB = 预计总计 0 GB</div>
+          <div class="cleanup-stats-note">预估值基于唯一分配统计，不承诺精确释放量；可恢复项将先移入同卷隔离区，清空回收站不可恢复。</div>
+        </div>
+        <div class="cleanup-action-buttons">
+          <button type="button" class="btn" id="btn-export" disabled>导出清单 (JSON)</button>
+          <button type="button" class="btn btn-primary" id="btn-cleanup-preview" disabled>预览并执行安全清理</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ View 5: Quarantine & Audit ============ -->
+    <section id="view-quarantine" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>隔离区管理</h2>
+          <span class="panel-sub">被清理条目先移入同卷隔离区，可一键还原；永久释放空间会真正删除隔离文件且无法恢复</span>
+        </div>
+        <div id="q-summary" class="kpi-grid q-summary" aria-label="隔离区概览：当前隔离区总占盘、活跃批次数、已释放空间累计"></div>
+        <div id="q-batches" class="q-batches"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>操作审计日志</h2>
+          <span class="panel-sub">按时间倒序展示执行、还原与永久释放审计记录；点击可展开明细 JSON 摘要</span>
+        </div>
+        <div id="audit-logs" class="audit-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ View 6: Trends & Disk Health ============ -->
+    <section id="view-trends" class="view">
+      <div class="panel smart-panel">
+        <div class="panel-head trend-head">
+          <div>
+            <h2>硬盘健康与写入量预警</h2>
+            <div class="panel-sub">原生读取 NVMe 硬件 SMART，无需第三方驱动或外装软件</div>
+          </div>
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-primary" id="btn-smart-probe">采集硬件 SMART（单次 UAC）</button>
+        </div>
+        <div class="smart-schedule-bar">
+          <div class="smart-schedule-info">
+            <span class="control-label">每日自动采样：</span>
+            <span id="smart-schedule-status" class="smart-schedule-status">正在读取计划任务状态…</span>
+          </div>
+          <button type="button" class="btn btn-small" id="btn-smart-schedule-toggle">开启每日自动采样</button>
+        </div>
+        <div id="smart-inline-msg" class="smart-inline-msg hidden"></div>
+        <div id="smart-disk-grid" class="smart-disk-grid"></div>
+        <div class="chart-block">
+          <div class="chart-toolbar">
+            <div class="chart-title">NVMe 历史趋势</div>
+            <label class="control-label" for="smart-chart-disk">磁盘：</label>
+            <select id="smart-chart-disk" class="select"></select>
+            <div class="seg-group" role="group" aria-label="SMART 趋势指标">
+              <button type="button" class="seg-btn active" id="smart-chart-metric-write">累计写入趋势 (TB)</button>
+              <button type="button" class="seg-btn" id="smart-chart-metric-temp">温度变化 (°C)</button>
+            </div>
+          </div>
+          <div id="smart-chart-wrap" class="chart-wrap">
+            <canvas id="smart-chart-canvas"></canvas>
+            <div id="smart-chart-empty" class="chart-empty hidden"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head trend-head">
+          <div>
+            <h2>存储容量趋势与增长溯源 <span id="snapshot-count-badge" class="nav-badge snapshot-count-badge">0</span></h2>
+            <div class="panel-sub">每次实时扫描完成会自动保存快照；也可手动将当前报告存为快照，对比任意两份快照定位空间暴涨资产与目录</div>
+          </div>
+          <span class="spacer"></span>
+          <input type="text" id="snapshot-note-input" class="input snapshot-note-input" maxlength="200" placeholder="例如：清理前基线 / 下完大模型后">
+          <button type="button" class="btn btn-primary" id="btn-snapshot-save" disabled>将当前报告存为快照</button>
+        </div>
+        <div class="chart-block">
+          <div class="chart-toolbar">
+            <div class="chart-title">容量历史趋势（双折线：全机已用空间 / 已扫占盘）</div>
+          </div>
+          <div id="history-chart-wrap" class="chart-wrap">
+            <canvas id="history-chart-canvas"></canvas>
+            <div id="history-chart-empty" class="chart-empty hidden"></div>
+          </div>
+        </div>
+        <div class="diff-workbench">
+          <div class="diff-toolbar">
+            <div class="chart-title">快照 Diff 快速增长溯源</div>
+            <span class="spacer"></span>
+            <label class="control-label" for="diff-from-select">基准快照（旧）</label>
+            <select id="diff-from-select" class="select diff-select"></select>
+            <label class="control-label" for="diff-to-select">对比快照（新）</label>
+            <select id="diff-to-select" class="select diff-select"></select>
+            <button type="button" class="btn btn-primary" id="btn-diff-run">对比分析</button>
+          </div>
+          <div id="diff-summary" class="diff-summary"></div>
+          <div class="diff-columns">
+            <div class="diff-col diff-col-growing">
+              <div class="diff-col-head">
+                <h3>空间暴涨 Top 20</h3>
+                <div class="seg-group" role="group" aria-label="暴涨清单维度">
+                  <button type="button" class="seg-btn active" id="diff-mode-assets">资产</button>
+                  <button type="button" class="seg-btn" id="diff-mode-dirs">目录</button>
+                </div>
+              </div>
+              <div id="diff-growing-list" class="diff-list"></div>
+            </div>
+            <div class="diff-col diff-col-shrinking">
+              <div class="diff-col-head">
+                <h3>空间减少 / 清理成果 Top 10</h3>
+              </div>
+              <div id="diff-shrinking-list" class="diff-list"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ View 7: Deep Uninstall & Leftover Cleanup ============ -->
+    <section id="view-uninstall" class="view">
+      <div class="cleanup-banner uninstall-banner">深度卸载工作台：支持拉起官方卸载器，或针对流氓/失效软件直接深度排查磁盘、注册表、开机自启与第三方计划任务残留。磁盘残留默认移入同卷隔离区（可一键还原）；注册表与计划任务删除前自动导出 .reg / XML 备份；系统关键组件默认受保护禁删。</div>
+      <div class="rank-tabs uninstall-tabs" role="tablist" aria-label="深度卸载子视图">
+        <button type="button" class="subtab active" data-utab="apps" id="utab-apps">已安装软件与深度残留</button>
+        <button type="button" class="subtab" data-utab="startup" id="utab-startup">全局开机自启巡检<span id="startup-count-badge" class="nav-badge">0</span></button>
+      </div>
+
+      <div id="uninstall-apps-view">
+        <div class="panel">
+          <div class="filter-bar uninstall-toolbar">
+            <input type="search" id="uninstall-search" class="input" placeholder="搜索软件名 / 发布者 / 安装目录…">
+            <label class="control-check"><input type="checkbox" id="uninstall-hide-protected" checked> 隐藏系统/受保护组件</label>
+            <label class="control-label" for="uninstall-sort">排序：</label>
+            <select id="uninstall-sort" class="select">
+              <option value="name">按名称</option>
+              <option value="size">按估算体积降序</option>
+              <option value="date">按安装日期降序</option>
+            </select>
+            <span id="uninstall-count" class="uninstall-count"></span>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-small" id="btn-uninstall-refresh">刷新列表</button>
+          </div>
+          <div id="uninstall-apps-list" class="table-wrap"></div>
+        </div>
+
+        <div id="uninstall-leftover-panel" class="panel hidden">
+          <div class="panel-head leftover-head">
+            <div class="leftover-head-main">
+              <h2 id="leftover-title">深度残留扫描结果</h2>
+              <div id="leftover-meta" class="panel-sub"></div>
+            </div>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-small" id="btn-leftover-rescan">重新扫描</button>
+            <button type="button" class="btn btn-small" id="btn-leftover-close">关闭面板</button>
+          </div>
+          <div id="leftover-conf-summary" class="leftover-summary"></div>
+          <div class="filter-bar leftover-toolbar">
+            <div id="leftover-dim-tabs" class="seg-group" role="group" aria-label="残留维度筛选">
+              <button type="button" class="seg-btn active" data-dim="all">全部</button>
+              <button type="button" class="seg-btn" data-dim="disk">磁盘残留</button>
+              <button type="button" class="seg-btn" data-dim="startup">开机自启</button>
+              <button type="button" class="seg-btn" data-dim="registry">注册表</button>
+              <button type="button" class="seg-btn" data-dim="task">计划任务</button>
+              <button type="button" class="seg-btn" data-dim="service">服务 (只读)</button>
+            </div>
+            <span class="spacer"></span>
+            <button type="button" class="btn btn-small" id="btn-leftover-select-high">勾选全部高置信度</button>
+            <button type="button" class="btn btn-small" id="btn-leftover-clear">清空选择</button>
+          </div>
+          <div id="leftover-candidates" class="leftover-list"></div>
+          <div class="cleanup-actionbar leftover-actionbar">
+            <div class="cleanup-stats">
+              <div id="leftover-stats" class="cleanup-stats-main">已选 0 项 · 磁盘 0 项（预计隔离 0 B）· 注册表 0 项 · 计划任务 0 项</div>
+              <div class="cleanup-stats-note">默认不勾选任何候选；磁盘项移入同卷隔离区可一键还原；注册表与计划任务在删除前自动导出 .reg / XML 备份。</div>
+            </div>
+            <div class="cleanup-action-buttons">
+              <button type="button" class="btn btn-primary" id="btn-leftover-preview" disabled>预览并清除所选残留</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="uninstall-startup-view" class="panel hidden">
+        <div class="filter-bar">
+          <input type="search" id="startup-search" class="input" placeholder="搜索自启名称 / 命令行 / 目标路径…">
+          <span class="spacer"></span>
+          <button type="button" class="btn btn-small" id="btn-startup-refresh">刷新自启项</button>
+        </div>
+        <div id="uninstall-startup-list" class="table-wrap"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="app-statusbar" class="statusbar" aria-label="运行状态栏">
+    <div class="statusbar-left">
+      <span id="sb-version" class="sb-pill sb-version">v0.2.0</span>
+      <span id="sb-stats" class="sb-stats">文件 — · 目录 — · 规则 —</span>
+    </div>
+    <div class="statusbar-right">
+      <span id="sb-mode" class="sb-pill sb-mode"><span class="sb-mode-dot" aria-hidden="true">●</span> 本地离线安全引擎</span>
+    </div>
+  </footer>
+
+  <!-- New scan modal -->
+  <div id="scan-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="scan-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="scan-modal-title">新建只读扫描</h2>
+        <button type="button" class="modal-close" id="btn-scan-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field">
+          <div class="field-title">本地驱动器 <span class="field-hint">默认勾选本机固定盘；映射盘（subst）默认跳过</span></div>
+          <div id="scan-drives" class="drive-options">正在读取驱动器…</div>
+        </div>
+        <div class="modal-field">
+          <div class="field-title">扫描模式 <span class="field-hint">单盘/局部快速重扫会复用只读扫描与分类结果，无需整机全量重扫</span></div>
+          <div class="scan-mode-options" role="radiogroup" aria-label="扫描模式">
+            <label class="radio-option" for="scan-mode-replace" id="scan-mode-replace-wrap">
+              <input type="radio" name="scan-mode" id="scan-mode-replace" value="replace" checked>
+              <span class="radio-option-text"><strong>全量重扫（替换当前结果）</strong><span class="radio-option-hint">默认；扫描所选盘符或目录并整体替换当前报告</span></span>
+            </label>
+            <label class="radio-option" for="scan-mode-merge" id="scan-mode-merge-wrap">
+              <input type="radio" name="scan-mode" id="scan-mode-merge" value="merge_roots">
+              <span class="radio-option-text"><strong>仅重扫所选盘符（合并保留其余盘）</strong><span class="radio-option-hint">仅重扫所选根，其余盘保留上次结果</span></span>
+            </label>
+          </div>
+          <div id="scan-mode-hint" class="scan-mode-hint"></div>
+        </div>
+        <div class="modal-field">
+          <label class="field-title" for="scan-custom-paths">自定义目录路径（可选，每行一个，用于快速扫描单个大目录）</label>
+          <textarea id="scan-custom-paths" class="textarea" rows="3" placeholder="例如：&#10;D:\Projects&#10;D:\Docker"></textarea>
+        </div>
+        <div class="modal-field modal-inline">
+          <div>
+            <label class="field-title" for="scan-min-suggest">最小建议阈值 (MB)</label>
+            <input type="number" id="scan-min-suggest" class="input" value="50" min="0" max="1000000" step="1">
+          </div>
+          <div>
+            <label class="field-title" for="scan-file-node">文件节点阈值 (MB)</label>
+            <input type="number" id="scan-file-node" class="input" value="16" min="0" max="1000000" step="1">
+          </div>
+        </div>
+        <div id="scan-modal-error" class="modal-error hidden"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-scan-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-scan-start">开始只读扫描</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Safe cleanup confirmation modal -->
+  <div id="cleanup-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="cleanup-modal-title">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h2 id="cleanup-modal-title">安全清理预览与确认</h2>
+        <button type="button" class="modal-close" id="btn-cleanup-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="cleanup-modal-loading" class="cleanup-modal-loading">正在生成不可变清理计划并逐项安全校验…</div>
+        <div id="cleanup-plan-view" class="hidden">
+          <div id="cleanup-plan-summary" class="cleanup-plan-summary"></div>
+          <div class="cleanup-modal-section">
+            <h3>移入同卷隔离区（可一键还原）</h3>
+            <div id="cleanup-recoverable-list" class="cleanup-plan-list"></div>
+          </div>
+          <div id="cleanup-irreversible-box" class="irreversible-box hidden">
+            <div class="irreversible-title">不可逆操作警示：清空回收站</div>
+            <div class="irreversible-desc">以下磁盘回收站将被永久清空，无法通过隔离区一键还原。</div>
+            <div id="cleanup-irreversible-list" class="cleanup-plan-list"></div>
+            <label class="control-check irreversible-check">
+              <input type="checkbox" id="chk-confirm-irreversible"> 我确认永久清空上述磁盘回收站（不可恢复）
+            </label>
+          </div>
+          <details id="cleanup-rejected-wrap" class="cleanup-rejected hidden">
+            <summary id="cleanup-rejected-summary">被安全铁闸拦截的条目</summary>
+            <div id="cleanup-rejected-list" class="cleanup-plan-list"></div>
+          </details>
+          <div id="cleanup-modal-error" class="modal-error hidden"></div>
+        </div>
+        <div id="cleanup-progress-view" class="hidden">
+          <div class="cleanup-progress-head">
+            <div id="cleanup-progress-text" class="cleanup-progress-text">正在执行安全清理…</div>
+            <div id="cleanup-progress-stopwatch" class="cleanup-stopwatch" aria-live="off">已耗时 00:00</div>
+          </div>
+          <div id="cleanup-progress-current" class="cleanup-progress-current">正在准备当前项…</div>
+          <div class="cleanup-progress-track"><div id="cleanup-progress-fill" class="cleanup-progress-fill"></div></div>
+          <div id="cleanup-recycle-hint" class="cleanup-recycle-hint hidden">文件数量较多时，Windows 逐文件清空回收站可能需要 1～4 分钟，空间正在后台持续释放，请勿强关窗口。</div>
+          <div id="cleanup-progress-detail" class="cleanup-progress-detail"></div>
+          <div class="cleanup-progress-actions">
+            <button type="button" class="btn btn-danger" id="btn-cleanup-abort">取消执行</button>
+          </div>
+        </div>
+        <div id="cleanup-result-view" class="hidden">
+          <div id="cleanup-result-summary" class="cleanup-result-summary"></div>
+          <div id="cleanup-result-list" class="cleanup-plan-list"></div>
+        </div>
+      </div>
+      <div id="cleanup-modal-foot" class="modal-foot">
+        <button type="button" class="btn" id="btn-cleanup-cancel-step">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-cleanup-confirm" disabled>确认执行</button>
+        <button type="button" class="btn hidden" id="btn-cleanup-done">关闭（留在工作台）</button>
+        <button type="button" class="btn btn-primary hidden" id="btn-goto-quarantine">前往隔离区与审计</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Deep uninstall leftover plan / progress / result modal -->
+  <div id="uninstall-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="uninstall-modal-title">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h2 id="uninstall-modal-title">深度清理残留预览与确认</h2>
+        <button type="button" class="modal-close" id="btn-uninstall-modal-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="uninstall-modal-loading" class="cleanup-modal-loading hidden">正在生成不可变清理计划并逐项安全校验…</div>
+        <div id="uninstall-plan-view" class="hidden">
+          <div id="uninstall-plan-summary" class="cleanup-plan-summary"></div>
+          <div id="uninstall-plan-extra" class="uninstall-plan-extra"></div>
+          <div id="uninstall-admin-hint" class="uninstall-admin-hint hidden">部分项涉及 HKLM 注册表或计划任务，当前普通权限下若遇权限拒绝会如实标记为『需管理员权限』并跳过，不影响其余项安全执行</div>
+          <div class="cleanup-modal-section">
+            <h3>① 移入同卷隔离区（可一键还原）：磁盘目录与快捷方式</h3>
+            <div id="uninstall-plan-quarantine-list" class="cleanup-plan-list"></div>
+          </div>
+          <div class="cleanup-modal-section">
+            <h3>② 自动导出 .reg 备份后删除：注册表键 / 卸载残留键 / Run 自启值</h3>
+            <div id="uninstall-plan-registry-list" class="cleanup-plan-list"></div>
+          </div>
+          <div class="cleanup-modal-section">
+            <h3>③ 自动导出 XML 备份后删除：第三方计划任务</h3>
+            <div id="uninstall-plan-task-list" class="cleanup-plan-list"></div>
+          </div>
+          <details id="uninstall-rejected-wrap" class="cleanup-rejected hidden">
+            <summary id="uninstall-rejected-summary">被安全铁闸拦截的条目</summary>
+            <div id="uninstall-rejected-list" class="cleanup-plan-list"></div>
+          </details>
+          <div id="uninstall-modal-error" class="modal-error hidden"></div>
+        </div>
+        <div id="uninstall-progress-view" class="hidden">
+          <div class="cleanup-progress-head">
+            <div id="uninstall-progress-text" class="cleanup-progress-text">正在执行深度清理…</div>
+            <div id="uninstall-progress-stopwatch" class="cleanup-stopwatch" aria-live="off">已耗时 00:00</div>
+          </div>
+          <div id="uninstall-progress-current" class="cleanup-progress-current">正在准备当前项…</div>
+          <div class="cleanup-progress-track"><div id="uninstall-progress-fill" class="cleanup-progress-fill flowing"></div></div>
+          <div id="uninstall-progress-detail" class="cleanup-progress-detail"></div>
+          <div class="cleanup-progress-actions">
+            <button type="button" class="btn btn-danger" id="btn-uninstall-abort">取消执行</button>
+          </div>
+        </div>
+        <div id="uninstall-result-view" class="hidden">
+          <div id="uninstall-result-summary" class="cleanup-result-summary"></div>
+          <div id="uninstall-result-list" class="cleanup-plan-list"></div>
+        </div>
+      </div>
+      <div id="uninstall-modal-foot" class="modal-foot">
+        <button type="button" class="btn" id="btn-uninstall-cancel-step">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-uninstall-confirm" disabled>确认执行深度清理</button>
+        <button type="button" class="btn hidden" id="btn-uninstall-done">关闭并刷新列表</button>
+        <button type="button" class="btn btn-primary hidden" id="btn-uninstall-goto-quarantine">前往隔离区与审计</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom classification / permanent protection rule modal -->
+  <div id="user-rule-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="user-rule-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="user-rule-modal-title">归类 / 永久保护</h2>
+        <button type="button" class="modal-close" id="btn-user-rule-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="modal-field">
+          <div class="field-title">目标路径</div>
+          <div id="user-rule-target-path" class="rule-target-path"></div>
+        </div>
+        <div class="modal-field">
+          <div class="field-title">规则类型</div>
+          <label class="control-check rule-mode-option">
+            <input type="radio" name="user-rule-mode" id="user-rule-mode-classify" value="classify" checked> 自定义资产归类（下次扫描按此类别展示）
+          </label>
+          <label class="control-check rule-mode-option">
+            <input type="radio" name="user-rule-mode" id="user-rule-mode-protect" value="protect"> 加入 S 级永久保护（永不进入清理建议）
+          </label>
+        </div>
+        <div id="user-rule-classify-fields" class="rule-fields">
+          <div class="modal-inline">
+            <div>
+              <label class="field-title" for="user-rule-owner-type">资产类别</label>
+              <select id="user-rule-owner-type" class="select">
+                <option value="project">开发项目</option>
+                <option value="game">游戏</option>
+                <option value="software">软件</option>
+                <option value="ai_model">AI 模型</option>
+                <option value="user_files">个人文件</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-title" for="user-rule-owner">归属名称</label>
+              <input type="text" id="user-rule-owner" class="input" maxlength="100" placeholder="例如：我的游戏 / 学习资料">
+            </div>
+          </div>
+          <div class="modal-inline">
+            <div>
+              <label class="field-title" for="user-rule-part">内容类型</label>
+              <select id="user-rule-part" class="select">
+                <option value="other">其他</option>
+                <option value="body">主体文件</option>
+                <option value="data">数据</option>
+                <option value="model">模型</option>
+                <option value="download">下载</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-title" for="user-rule-reason">备注（可选）</label>
+              <input type="text" id="user-rule-reason" class="input" maxlength="200" placeholder="说明为什么这样归类">
+            </div>
+          </div>
+        </div>
+        <div id="user-rule-protect-hint" class="rule-hint hidden">保护路径会写入用户规则文件，任何风险等级的清理建议都不会包含该路径及其子目录。</div>
+        <div id="user-rule-error" class="modal-error hidden"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-user-rule-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-user-rule-save">保存规则</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- User rules manager modal -->
+  <div id="rules-manager-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rules-manager-modal-title">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h2 id="rules-manager-modal-title">自定义规则管理</h2>
+        <button type="button" class="modal-close" id="btn-rules-manager-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="rules-manager-path" class="rules-file-path"></div>
+        <div id="rules-manager-error" class="modal-error hidden"></div>
+        <div id="rules-manager-content" class="rules-manager-content"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-rules-manager-close2">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Independent confirm modal for restore / permanent purge -->
+  <div id="confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="confirm-modal-title">确认操作</h2>
+        <button type="button" class="modal-close" id="btn-confirm-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="confirm-modal-message" class="confirm-message"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn" id="btn-confirm-cancel">取消</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-ok">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="treemap-tooltip" class="treemap-tooltip hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+  <div id="exit-overlay" class="exit-overlay hidden">
+    <div class="exit-card">
+      <h2>本地只读服务已退出</h2>
+      <p>现在可以直接关闭此窗口。如需再次使用，请重新双击“ARK-Storage桌面端(无黑框).vbs”或“启动ARK-Storage桌面端.bat”。</p>
+    </div>
+  </div>
+
+  <script>window.__ARK_TOKEN__ = "__ARK_TOKEN_PLACEHOLDER__";</script>
+  <script src="/assets/app.js"></script>
+</body>
+</html>

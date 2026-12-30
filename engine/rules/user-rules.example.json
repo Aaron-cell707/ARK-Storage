@@ -1,0 +1,41 @@
+{
+  "_comment": "ARK-Storage 用户自定义规则示例。使用时复制到 <ark-storage.exe 所在目录>\\ark-data\\user-rules.json，或用 --rules <文件> 显式指定。_comment 字段仅作说明，可省略。",
+  "protected_paths": [
+    "D:\\用户资料\\毕业论文",
+    "D:\\Projects\\RawData"
+  ],
+  "rules": [
+    {
+      "pattern": "%USERPROFILE%\\Videos\\录屏\\*",
+      "owner_type": "user_files",
+      "owner": "录屏",
+      "part": "other",
+      "risk": "review",
+      "action": "review_manually",
+      "reason": "自定义规则示例：录屏文件，请人工确认后再处理",
+      "priority": 650
+    },
+    {
+      "pattern": "D:\\PortableTools\\*",
+      "owner_type": "software",
+      "owner": "便携工具 {1}",
+      "part": "body",
+      "risk": "high",
+      "action": "uninstall",
+      "group": "便携工具",
+      "reason": "自定义规则示例：便携版软件目录",
+      "priority": 400
+    },
+    {
+      "pattern": "D:\\Work\\*\\输出",
+      "owner_type": "project",
+      "owner": "{1} 输出目录",
+      "part": "build",
+      "risk": "low",
+      "action": "delete_dir",
+      "requires_parent_marker": ["Cargo.toml"],
+      "reason": "自定义规则示例：仅当父目录存在 Cargo.toml 标记文件时才匹配",
+      "priority": 100
+    }
+  ]
+}

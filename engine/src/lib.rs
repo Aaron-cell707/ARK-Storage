@@ -1,0 +1,20 @@
+#![cfg(windows)]
+pub mod model;
+pub mod backend;
+pub mod engine;
+pub mod windows;
+pub mod drives;
+pub mod tree;
+pub mod fastscan;
+pub mod rules;
+pub mod registry;
+pub mod classify;
+pub mod analysis;
+pub mod server;
+pub mod cleanup;
+pub mod history;
+pub mod smart;
+pub mod uninstall;
+#[cfg(test)] #[path="inherited/scan.rs"] mod scan;
+#[cfg(test)] #[path="inherited/mft.rs"] mod mft;
+#[cfg(test)] #[path="inherited/index_model.rs"] mod index_model;

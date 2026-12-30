@@ -1,0 +1,32 @@
+# ---- Build outputs ----
+engine/target/
+
+# ---- Personal scan data, reports, evidence, fixtures ----
+engine/output/
+engine/evidence/
+sandbox/
+reports/
+docs/
+upstream/
+.collab/
+dist/
+
+# ---- Logs, temp files, backups, archives ----
+debug.log
+*.log
+*.tmp
+*.bak
+*.zip
+
+# ---- Local-only helper scripts ----
+# engine/build.ps1 wraps a local offline toolchain and is kept out of the public
+# repository. On any Windows Rust installation, `cargo build --release` inside
+# engine/ works directly.
+engine/build.ps1
+engine/measure-*.ps1
+engine/test.ps1
+engine/make-ma-fixture.ps1
+engine/SOURCE_MAP.md
+
+# ---- Local runtime data ----
+ark-data/
