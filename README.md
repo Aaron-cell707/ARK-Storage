@@ -4,6 +4,16 @@
 
 **ARK-Storage** 是一个完全离线、默认只读的 Windows 存储分析与安全清理桌面工具：交付物是单个约 2.9 MB 的 `ark-storage.exe`，纯 Rust + Win32 实现，内嵌前端资源，零 npm / Node.js / WebView2 运行时依赖。
 
+## 界面预览
+
+以下截图由 v0.2.0 Release 版实机渲染，加载的是完全匿名的合成演示报告（用户 `Demo`）：
+
+![分类仪表盘](assets/preview-dashboard.png)
+
+![树状面积图](assets/preview-treemap.png)
+
+![清理工作台与 VHDX 引导](assets/preview-workbench.png)
+
 ## 核心功能
 
 - **跨盘资产归属**：按内置规则、只读注册表识别与用户自定义规则，把分散在多个盘符的路径归属到同一软件或资产（system / game / software / project / ai_model / user_files / recycle_bin / ark / unknown）。
